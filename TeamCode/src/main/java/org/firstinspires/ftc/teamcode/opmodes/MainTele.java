@@ -26,4 +26,5 @@ public class MainTele extends OpMode {
             collector.setPosition(0.6);
         }
     }
+
 }
