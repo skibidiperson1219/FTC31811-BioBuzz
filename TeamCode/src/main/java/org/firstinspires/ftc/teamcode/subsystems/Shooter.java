@@ -4,10 +4,14 @@ import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
+import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.hardware.DcMotorSimple;
+import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.hardware.configuration.typecontainers.MotorConfigurationType;
 import com.qualcomm.robotcore.util.ElapsedTime;
+import com.qualcomm.robotcore.util.Range;
 
 public class Shooter {
     public enum ShooterState {
@@ -32,6 +36,9 @@ public class Shooter {
 
     private double P = 0;
     private double F = 0;
+    private double kP = 0.0008;
+    private double kS = 0.01;
+    private double kV = 0.00036;
 
     public Shooter(HardwareMap hardwareMap) {
         flywheelMotorLeft = hardwareMap.get(DcMotorEx.class, "flywheelLeft");
@@ -73,6 +80,19 @@ public class Shooter {
         flywheelMotorRight.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, pidf);
     }
 
+    private void updateFlywheelController() {
+        double currentVelocity = Math.abs(flywheelMotorLeft.getVelocity());
+        double error = targetVelocity - currentVelocity;
+
+        double output = kS * Math.signum(targetVelocity)
+                + kV * targetVelocity
+                + kP * error;
+
+        output = Range.clip(output, 0.0, 1.0);
+
+        flywheelMotorLeft.setPower(output);
+        flywheelMotorRight.setPower(output);
+    }
     public void setTargetVelocity(double targetVelocity) {
         this.targetVelocity = targetVelocity;
     }
@@ -101,8 +121,7 @@ public class Shooter {
                 break;
 
             case SPINNING_UP:
-                flywheelMotorLeft.setVelocity(targetVelocity);
-                flywheelMotorRight.setVelocity(targetVelocity);
+                updateFlywheelController();
                 gate.setPosition(gateClosed);
                 stateLight.azure();
 
@@ -112,8 +131,7 @@ public class Shooter {
                 break;
 
             case READY:
-                flywheelMotorLeft.setVelocity(targetVelocity);
-                flywheelMotorRight.setVelocity(targetVelocity);
+                updateFlywheelController();
                 gate.setPosition(gateClosed);
                 stateLight.green();
 
@@ -124,8 +142,7 @@ public class Shooter {
                 break;
 
             case FEEDING:
-                flywheelMotorLeft.setVelocity(targetVelocity);
-                flywheelMotorRight.setVelocity(targetVelocity);
+                updateFlywheelController();
                 gate.setPosition(gateOpen);
                 stateLight.orange();
 
@@ -147,19 +164,21 @@ public class Shooter {
     }
 
     public boolean atSpeed() {
+    public boolean atSpeed() {
         return Math.abs(targetVelocity - getAverageVelocity()) <= velocityTolerance;
     }
 
     public double getLeftVelocity() {
-        return flywheelMotorLeft.getVelocity();
+        return Math.abs(flywheelMotorLeft.getVelocity());
     }
 
     public double getRightVelocity() {
-        return flywheelMotorRight.getVelocity();
+        return Math.abs(flywheelMotorRight.getVelocity());
     }
 
     public double getAverageVelocity() {
-        return (Math.abs(getLeftVelocity()) + Math.abs(getRightVelocity())) / 2.0;
+        return (getLeftVelocity() + getRightVelocity()) / 2.0;
+    }
     }
 
     public double getTargetVelocity() {
@@ -171,15 +190,15 @@ public class Shooter {
     }
 
     public double getFlywheelSpeed(double distance) {
-        return 7.24201 * distance + 922.48402;
+        return 7.07817 * distance + 928.14484;
 
     }
 
     public double getHoodAngle(double distance) {
-        return 0.0000014368 * distance * distance * distance
-                - 0.000362971 * distance * distance
-                + 0.0309257 * distance
-                - 0.459372;
+        return 0.000000505355  * distance * distance * distance
+                - 0.000154644  * distance * distance
+                + 0.0161674  * distance
+                - 0.127576;
     }
 
     public void aimForDistance(double distance) {
@@ -189,8 +208,8 @@ public class Shooter {
 
         // clamp between 1200 and 2000
         velocity = Math.max(1200, Math.min(2000, velocity));
-        // clamp between 0.33 and 0.44
-        hoodPos = Math.max(0.33, Math.min(0.44, hoodPos));
+        // clamp between 0.33 and 0.47
+        hoodPos = Math.max(0.33, Math.min(0.47, hoodPos));
 
         setTargetVelocity(velocity);
         hoodServo.setPosition(hoodPos);
